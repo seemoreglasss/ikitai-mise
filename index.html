@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="行きたい店">
+<title>2027年 行きたい店リスト</title>
+<meta name="description" content="2人で共有する、行きたい店のリスト">
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--red:#c22c1c;--deep:#8f1b10;--paper:#fff;--ink:#1c1210;--soft:#6a5450;--blush:#ffdcd4}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color-scheme:light;background:var(--red);color:#fff;font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:4px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--ink)}
+main,.in{max-width:1080px;margin:auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:repeating-linear-gradient(90deg,var(--deep) 0 calc(20% - 3px),var(--red) calc(20% - 3px) 20%);padding-block:26px 30px}
+h1{margin:0;font:400 clamp(32px,8vw,48px)/1.15 "Yuji Syuku",serif;text-align:center}
+#count{margin:6px 0 0;text-align:center;font-size:16px}
+</style>
+<header><div class="in"><h1>2027年 行きたい店</h1><p id="count">準備中</p></div></header>
+<style>
+#add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-block:20px 6px}
+#url{resize:none;height:52px;padding:13px 14px;border:0;border-radius:4px;background:#fff;color:var(--ink);font-size:16px;line-height:26px}
+#url::placeholder{color:var(--soft)}
+#add button{background:var(--ink);color:#fff;padding-inline:20px;font-weight:700}
+#msg{min-height:26px;margin:0 0 12px;font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+nav button{background:var(--deep);color:#fff;padding-inline:16px}
+nav button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700}
+#q{flex:1 1 150px;height:44px;border:0;border-radius:4px;background:var(--deep);color:#fff;padding-inline:14px;font-size:16px}
+#q::placeholder{color:#ffd0c8}
+</style>
+<style>
+#setup{background:#fff;color:var(--ink);margin-block:20px 60px;padding:22px 20px;border-radius:4px;box-shadow:0 6px 0 var(--deep);max-width:680px}
+#setup h2{margin:0;font:400 27px/1.3 "Yuji Syuku",serif}
+#setup ol{padding-left:1.4em}#setup li{margin-top:18px}
+#setup a{color:var(--red)}
+#setup textarea,#setup pre{display:block;width:100%;margin:8px 0;padding:11px;border:1px solid #9c8782;border-radius:4px;background:#fff;color:var(--ink);font:16px/1.5 ui-monospace,monospace}
+#setup pre{font-size:13px;overflow:auto;max-height:190px;background:#fff4f1}
+#setup button{padding-inline:18px}
+#s-msg{font-weight:700;margin-bottom:0}
+footer{padding:0 0 110px;display:flex;flex-wrap:wrap;gap:8px}
+footer button{background:var(--deep);color:#fff;padding-inline:16px}
+#wall{padding-bottom:36px!important}
+</style>
+<main id="setup-wrap" hidden><section id="setup">
+<h2>最初に1回だけ、保存場所をつくる</h2>
+<p>設定するのは1人だけです。もう1人は、最後にできる共有リンクを開くだけで使えます。</p>
+<ol>
+<li>パソコンで <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Google Apps Script</a> を開きます。会社ではなく個人のGoogleアカウントを使ってください。</li>
+<li>最初から入っている文を全部消し、次のコードを貼って保存します。<pre id="s-rules" tabindex="0"></pre><button type="button" class="sec" id="s-copy">コードをコピー</button></li>
+<li>上の関数名で「setup」を選んで「実行」を押し、許可します。「確認されていません」と出たら、自分で貼ったコードなので「詳細」から進みます。</li>
+<li>「デプロイ」→「新しいデプロイ」で種類を「ウェブアプリ」にします。次のユーザーとして実行は「自分」、アクセスできるユーザーは「全員」です。</li>
+<li>表示されたウェブアプリのURLを貼ります。<textarea id="s-conf" rows="3" aria-label="ウェブアプリのURL" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec"></textarea></li>
+</ol>
+<button type="button" class="pri" id="s-go">つないで始める</button>
+<p id="s-msg" role="status"></p>
+</section></main>
+<main id="app" hidden>
+<form id="add"><textarea id="url" rows="1" aria-label="食べログのURL" placeholder="食べログのURLを貼る"></textarea><button id="go">追加</button></form>
+<p id="msg" role="status"></p>
+<nav aria-label="絞り込み"><button id="t-want" aria-pressed="true">行きたい</button><button id="t-done" aria-pressed="false">行った</button><button id="t-all" aria-pressed="false">すべて</button><input id="q" type="search" aria-label="リスト内を検索" placeholder="店名・駅・ジャンル"></nav>
+<style>
+#wall{list-style:none;margin:0;padding:0 0 100px;display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:14px 10px}
+#wall li{position:relative;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;height:300px;box-shadow:0 5px 0 var(--deep)}
+#wall li.done{background:var(--blush)}
+.open{flex:1;min-height:0;width:100%;background:none;padding:14px 8px 6px;display:flex;flex-direction:row-reverse;justify-content:center;gap:5px;overflow:hidden;text-align:start;border-radius:0}
+.open b,.open span{writing-mode:vertical-rl;max-height:100%;overflow:hidden}
+.open b{font:400 23px/1.2 "Yuji Syuku",serif;max-width:56px}
+.open b.long{font-size:18px}
+.open b.none{color:var(--red)}
+.open span{font-size:13px;line-height:1.35;color:var(--soft);max-width:18px}
+.chk{width:100%;background:none;border-top:1px dashed #b9a39e;border-radius:0;font-size:14px;color:var(--ink)}
+.done .chk{font-weight:700}
+.seal{position:absolute;left:6px;bottom:52px;width:46px;height:46px;border:3px solid var(--red);border-radius:50%;color:var(--red);background:var(--blush);display:grid;place-items:center;font:400 25px/1 "Yuji Syuku",serif;rotate:-12deg;pointer-events:none}
+#wall:empty{display:none}
+#empty{display:grid;justify-items:center;padding-bottom:80px}
+#empty div{background:#fff;color:var(--ink);writing-mode:vertical-rl;height:330px;padding:28px 34px;box-shadow:0 6px 0 var(--deep);font:400 32px/1.5 "Yuji Syuku",serif}
+#empty p{max-width:30em;margin:22px 0 0;text-align:center}
+</style>
+<ul id="wall"></ul>
+<div id="empty" hidden><div id="e1">一軒目は、<br>どこにする。</div><p id="e2">食べログのURLを貼ると、ここに札が並びます。</p></div>
+<footer><button type="button" id="share">共有リンクをコピー</button></footer>
+</main>
+<style>
+dialog{width:min(480px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:6px;padding:20px;background:#fff;color:var(--ink)}
+dialog::backdrop{background:#2a0803cc}
+dialog h2{margin:0 0 12px;font:400 26px/1.25 "Yuji Syuku",serif;overflow-wrap:anywhere}
+dialog label{display:block;margin-top:12px;font-size:14px;color:var(--soft)}
+dialog input,dialog textarea{display:block;width:100%;min-height:44px;padding:9px 11px;border:1px solid #9c8782;border-radius:4px;background:#fff;color:var(--ink);font-size:16px}
+dialog :focus-visible{outline-color:var(--red);box-shadow:none}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.row>*{padding:0 16px;min-height:44px;display:inline-flex;align-items:center;border-radius:4px}
+.pri{background:var(--red);color:#fff;font-weight:700}.sec{background:var(--blush);color:var(--ink)}
+a.sec{text-decoration:none}.del{background:none;text-decoration:underline;margin-left:auto}
+#note{margin:10px 0 0;font-size:14px;color:var(--soft)}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:460px;margin:auto;background:var(--ink);color:#fff;border-radius:6px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#toast button{background:#fff;color:var(--ink);padding-inline:14px;font-weight:700;flex:none}
+</style>
+<dialog id="dlg" aria-labelledby="d-title"><form id="edit">
+<h2 id="d-title"></h2>
+<div class="row" style="margin-top:0"><a class="sec" id="d-link" target="_blank" rel="noopener">食べログで見る</a></div>
+<p id="note" role="status"></p>
+<label>店名<input id="f-name" autocomplete="off"></label>
+<div class="two"><label>駅・エリア<input id="f-area" autocomplete="off"></label><label>ジャンル<input id="f-genre" autocomplete="off"></label></div>
+<div class="two"><label>予算<input id="f-budget" autocomplete="off"></label><label>行った日<input id="f-date" type="date"></label></div>
+<label>メモ<textarea id="f-memo" rows="3" placeholder="食べたいもの、予約の取り方、行った感想"></textarea></label>
+<div class="row"><button class="pri">保存</button><button type="button" class="sec" id="d-close">閉じる</button><button type="button" class="del" id="d-del">削除</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span id="t-text"></span><button id="t-undo">元に戻す</button></div>
+<script type="text/plain" id="gas">
+// 行きたい店リストの保存と、食べログの店名の読み取り
+const KEY = '__KEY__';
+const FIELDS = ['name', 'url', 'pref', 'area', 'genre', 'budget', 'memo', 'visited', 'date', 'addedAt'];
+
+function doPost(e) {
+  let out;
+  try { out = run(JSON.parse(e.postData.contents)); }
+  catch (err) { out = { error: 'failed' }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function run(q) {
+  if (q.key !== KEY) return { error: 'denied' };
+  if (q.op === 'titles') return { titles: q.urls.slice(0, 5).map(title) };
+  const store = PropertiesService.getScriptProperties();
+  if (q.op === 'list') {
+    const all = store.getProperties(), shops = {};
+    Object.keys(all).forEach(k => { if (k.indexOf('s_') === 0) shops[k.slice(2)] = JSON.parse(all[k]); });
+    return { shops: shops };
+  }
+  if (!/^\w{1,40}$/.test(q.id)) return { error: 'bad' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const k = 's_' + q.id, old = store.getProperty(k);
+    if (q.op === 'delete') { store.deleteProperty(k); return { ok: true }; }
+    if (q.op === 'update' && !old) return { error: 'gone' };
+    if (q.op !== 'set' && q.op !== 'update') return { error: 'bad' };
+    const doc = q.op === 'update' ? JSON.parse(old) : {};
+    FIELDS.forEach(f => {
+      const v = q.data[f];
+      if (typeof v === 'string') doc[f] = v.slice(0, 1500);
+      else if (typeof v === 'boolean' || typeof v === 'number') doc[f] = v;
+    });
+    store.setProperty(k, JSON.stringify(doc));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+// 食べログの店のページだけを開き、ページの題名（店名・駅・ジャンル）を返す
+function title(url) {
+  if (!/^https:\/\/tabelog\.com\/[a-z]+\/A\d+\/A\d+\/\d+\/$/.test(url)) return '';
+  try {
+    const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return '';
+    const m = r.getContentText().match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    return m ? m[1].trim().slice(0, 300) : '';
+  } catch (err) { return ''; }
+}
+// 最初の承認用。エディタで1回「実行」すると、外部ページを読む許可を求められる
+function setup() { UrlFetchApp.fetch('https://tabelog.com/', { muteHttpExceptions: true }); }
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const PREF=Object.fromEntries('hokkaido北海道 aomori青森 iwate岩手 miyagi宮城 akita秋田 yamagata山形 fukushima福島 ibaraki茨城 tochigi栃木 gunma群馬 saitama埼玉 chiba千葉 tokyo東京 kanagawa神奈川 niigata新潟 toyama富山 ishikawa石川 fukui福井 yamanashi山梨 nagano長野 gifu岐阜 shizuoka静岡 aichi愛知 mie三重 shiga滋賀 kyoto京都 osaka大阪 hyogo兵庫 nara奈良 wakayama和歌山 tottori鳥取 shimane島根 okayama岡山 hiroshima広島 yamaguchi山口 tokushima徳島 kagawa香川 ehime愛媛 kochi高知 fukuoka福岡 saga佐賀 nagasaki長崎 kumamoto熊本 oita大分 miyazaki宮崎 kagoshima鹿児島 okinawa沖縄'.split(' ').map(s=>{const m=s.match(/^([a-z]+)(.+)$/);return[m[1],m[2]]}));
+const F=['name','area','genre','budget','date','memo'];
+let db=null,conn=null,ready=false,items=new Map(),tab='want',cur=null,was={},undo=null,toastT=0;
+const busy=new Set(),chain=new Map();
+const say=t=>{$('msg').textContent=t};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const str=v=>typeof v==='string'?v:'';
+
+// 「店名 (よみ) - 駅/ジャンル」「店名 (駅/ジャンル)」を分ける
+function head(line){
+  const t=line.match(/^(.+)\s+-\s+([^\/]+)\/(.+)$/)||line.match(/^(.+?)\s*[（(]([^\/()（）]+)\/([^()（）]+)[)）]$/);
+  const name=(t?t[1]:line).replace(/\s+[（(][^()（）]*[)）]$/,'').slice(0,80).trim();
+  return t?{name,area:t[2].trim().slice(0,40),genre:t[3].trim().slice(0,40)}:{name};
+}
+// 貼られた文章から「店名」と食べログURLを取り出す
+function parse(text){
+  const re=/(?:https?:\/\/)?(?:[a-z]+\.)?tabelog\.com\/(?:[a-z]{2}\/)?([a-z]+)\/(A\d+)\/(A\d+)\/(\d+)[\w\-.\/?=&%#~+:]*/g;
+  const out=[];let m,last=0;
+  while(m=re.exec(text)){
+    const o={id:m[4],url:`https://tabelog.com/${m[1]}/${m[2]}/${m[3]}/${m[4]}/`,pref:PREF[m[1]]||'',name:'',area:'',genre:''};
+    const line=text.slice(last,m.index).split('\n').map(s=>s.replace(/[【\[]?食べログ[】\]]?/g,'').replace(/[|｜\s]+$/,'').trim()).find(s=>s&&!/^https?:/.test(s));
+    if(line){Object.assign(o,head(line))}
+    out.push(o);last=re.lastIndex;
+  }
+  return out;
+}
+// 同じ店への書き込みは1件ずつ順番に送る
+function write(id,fn){const p=(chain.get(id)||Promise.resolve()).catch(()=>{}).then(fn);chain.set(id,p);return p}
+function fail(e){
+  const c=String(e&&e.code);
+  say(c==='denied'?'保存できませんでした。共有リンクが正しいか確認してください。':c==='gone'?'この店はもう1人が削除したようです。':'保存できませんでした。少し待ってからもう一度試してください。');
+}
+async function add(text){
+  text=text.trim();if(!text)return;
+  if(!db||!ready){say('リストを読み込み中です。数秒後にもう一度追加してください。');return}
+  let found=parse(text);
+  if(!found.length){
+    if(/https?:|tabelog/.test(text)){say('お店のページのURLを貼ってください。検索結果やまとめ記事のURLは追加できません。');return}
+    found=[{id:'m'+Date.now().toString(36),url:'',pref:'',name:text.slice(0,80),area:'',genre:''}];
+  }
+  const seen=new Set(),fresh=found.filter(o=>!items.has(o.id)&&!seen.has(o.id)&&seen.add(o.id));
+  if(!fresh.length){say('もうリストに入っている店です。');$('url').value='';return}
+  $('url').value='';
+  try{
+    await Promise.all(fresh.map((o,i)=>write(o.id,()=>db.doc('shops/'+o.id).set({name:o.name,url:o.url,pref:o.pref,area:o.area,genre:o.genre,budget:'',memo:'',visited:false,date:'',addedAt:Date.now()+i}))));
+  }catch(e){$('url').value=text;fail(e);return}
+  setTab('want');
+  say(fresh.length+'軒を追加しました。');
+  const blank=fresh.filter(o=>!o.name);
+  if(blank.length)await fill(blank);
+}
+async function fill(list){
+  list.forEach(o=>busy.add(o.id));draw();say('食べログから店名を読み込んでいます。');
+  for(let i=0;i<list.length;i+=5){
+    const part=list.slice(i,i+5);let got=[];
+    try{got=await db.titles(part.map(o=>o.url))}catch{}
+    for(const [n,o] of part.entries()){
+      const raw=new DOMParser().parseFromString(str(got[n]),'text/html').body.textContent.replace(/\s+/g,' ').trim();
+      // 店のページの題名の形をしているときだけ採用する
+      const h=/食べログ/.test(raw)?head(raw.replace(/\s*[|｜\[［].*食べログ.*$/,'').trim()):{};
+      busy.delete(o.id);
+      const now=items.get(o.id);if(!now||now.name||!h.name||!h.area)continue;
+      try{await write(o.id,()=>db.doc('shops/'+o.id).update(h));o.name=h.name}catch(e){fail(e)}
+    }
+  }
+  draw();
+  const miss=list.filter(o=>!o.name);
+  say(!miss.length?(list.length===1?`「${list[0].name}」を追加しました。`:list.length+'軒を追加しました。'):'店名を読み込めない店がありました。札をタップして入力してください。');
+  if(miss.length===1&&list.length===1&&!$('dlg').open)show(miss[0].id);
+}
+function draw(){
+  const all=[...items].map(([id,d])=>({id,...d}));
+  const done=all.filter(o=>o.visited).length,q=$('q').value.trim().toLowerCase();
+  if(ready)$('count').textContent=all.length?`${all.length}軒のうち${done}軒に行った`:'まだ1軒もありません';
+  const list=all.filter(o=>(tab==='all'||!!o.visited===(tab==='done'))&&(!q||[o.name,o.area,o.genre,o.pref,o.memo].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>!!a.visited-!!b.visited||(a.visited?str(b.date).localeCompare(str(a.date)):0)||(b.addedAt||0)-(a.addedAt||0));
+  const act=document.activeElement?.id;
+  $('wall').replaceChildren(...list.map(o=>{
+    const li=document.createElement('li'),op=document.createElement('button'),b=document.createElement('b'),s=document.createElement('span'),c=document.createElement('button');
+    if(o.visited)li.className='done';
+    op.className='open';op.id='o-'+o.id;op.onclick=()=>show(o.id);
+    const n=str(o.name);b.textContent=n||(busy.has(o.id)?'読み込み中':'店名を入れる');
+    b.className=!n?'none':n.length>16?'long':'';
+    s.textContent=[str(o.area)||str(o.pref),str(o.genre)].filter(Boolean).join('　');
+    op.append(b,s);op.setAttribute('aria-label',(n||'店名未入力')+'の詳細');
+    c.className='chk';c.id='c-'+o.id;c.setAttribute('aria-pressed',!!o.visited);c.setAttribute('aria-label',(n||'この店')+'に行った');
+    const d=str(o.date).split('-');c.textContent=o.visited?(d[2]?`${+d[1]}月${+d[2]}日`:'行った'):'行った？';
+    c.onclick=()=>toggle(o.id);
+    li.append(op,c);
+    if(o.visited){const e=document.createElement('i');e.className='seal';e.textContent='済';e.setAttribute('aria-hidden','true');li.append(e)}
+    return li}));
+  if(act&&/^[oc]-/.test(act))$(act)?.focus();
+  $('empty').hidden=!ready||list.length>0;
+  const none=!all.length;
+  $('e1').innerHTML=none?'一軒目は、<br>どこにする。':q?'見つからない。':tab==='done'?'まだ、<br>これから。':'ぜんぶ行った。';
+  $('e2').textContent=none?'食べログのURLを貼ると、ここに札が並びます。':q?'別の言葉で探すか、絞り込みを「すべて」にしてください。':tab==='done'?'行った店は、札の下の「行った？」を押すとここに移ります。':'次の店を追加しましょう。';
+}
+function setTab(t){tab=t;for(const k of['want','done','all'])$('t-'+k).setAttribute('aria-pressed',k===t);draw()}
+function toast(t,f){undo=f;$('t-text').textContent=t;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true},7000)}
+async function toggle(id){
+  const o=items.get(id);if(!o)return;
+  const prev={visited:!!o.visited,date:str(o.date)},next=o.visited?{visited:false,date:''}:{visited:true,date:today()};
+  try{await write(id,()=>db.doc('shops/'+id).update(next));
+    toast(`${o.name||'この店'}を「${next.visited?'行った':'行きたい'}」に移しました`,()=>write(id,()=>db.doc('shops/'+id).update(prev)))}catch(e){fail(e)}
+}
+function show(id,vals){
+  const o=items.get(id);if(!o)return;cur=id;
+  $('d-title').textContent=o.name||'店名を入れる';
+  const safe=/^https:\/\/tabelog\.com\//.test(str(o.url));
+  $('d-link').hidden=!safe;if(safe)$('d-link').href=o.url;
+  $('note').textContent=o.name?'':'店名を読み込めていません。食べログを見て入力してください。';
+  was={};for(const k of F){was[k]=str(o[k]);$('f-'+k).value=vals?str(vals[k]):was[k]}
+  if(!$('dlg').open)$('dlg').showModal();
+  if(!o.name)$('f-name').focus();
+}
+const changed=()=>{const p={};for(const k of F){const v=$('f-'+k).value.trim();if(v!==was[k])p[k]=v}if('date'in p)p.visited=!!p.date||(!!items.get(cur)?.visited&&!was.date);return p};
+async function save(){const id=cur,p=changed();if(!Object.keys(p).length)return true;
+  try{await write(id,()=>db.doc('shops/'+id).update(p));for(const k in p)if(F.includes(k))was[k]=p[k];return true}catch(e){$('note').textContent='保存できませんでした。もう一度試してください。';return false}}
+$('edit').onsubmit=async e=>{e.preventDefault();if(await save()){$('dlg').close();say('保存しました。')}};
+$('d-close').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('close',()=>{cur=null});
+$('d-del').onclick=async()=>{const id=cur,o={...items.get(id)};$('dlg').close();
+  try{await write(id,()=>db.doc('shops/'+id).delete());toast(`${o.name||'この店'}を削除しました`,()=>write(id,()=>db.doc('shops/'+id).set(o)))}catch(e){fail(e)}};
+$('t-undo').onclick=async()=>{$('toast').hidden=true;try{await undo?.()}catch(e){fail(e)}undo=null};
+$('add').onsubmit=e=>{e.preventDefault();add($('url').value)};
+$('url').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();add($('url').value)}};
+$('url').addEventListener('paste',()=>setTimeout(()=>{if(parse($('url').value).length)add($('url').value)},0));
+for(const k of['want','done','all'])$('t-'+k).onclick=()=>setTab(k);
+$('q').oninput=draw;
+
+// ---- 保存先（自分の Google Apps Script）。接続先と合言葉はURLの#以降と端末内だけに置く ----
+const KEY='ikitai-mise2',GAS=/^https:\/\/script\.google\.com\/macros\/s\/[\w\-]+\/exec$/;
+const local={get:k=>{try{return localStorage.getItem(KEY+k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(KEY+k,v)}catch{}}};
+const enc=o=>btoa(JSON.stringify(o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function dec(t){try{const o=JSON.parse(atob(t.replace(/-/g,'+').replace(/_/g,'/')));return GAS.test(o.u)&&/^\w{20,}$/.test(o.l)?o:null}catch{return null}}
+function connect(o){
+  let data={},next=()=>{},err=()=>{},pending=0,epoch=0,dead=false;
+  try{data=JSON.parse(local.get('-data-'+o.l))||{}}catch{}
+  const emit=c=>{local.set('-data-'+o.l,JSON.stringify(data));next({docs:Object.entries(data).map(([id,d])=>({id,data:()=>d})),metadata:{fromCache:c}})};
+  // text/plain で送ると、ブラウザの事前確認なしで Apps Script に届く
+  async function call(q){
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),30000);
+    try{const r=await fetch(o.u,{method:'POST',body:JSON.stringify({...q,key:o.l}),signal:ctl.signal}),j=await r.json();if(j.error)throw{code:j.error};return j}
+    finally{clearTimeout(t)}
+  }
+  async function pull(){
+    if(pending||dead)return;const at=epoch;
+    try{const j=await call({op:'list'});if(!pending&&at===epoch){data=j.shops;emit(false)}}
+    catch(e){if(e&&e.code==='denied'){dead=true;err(e)}}
+  }
+  // 画面に先に反映し、保存に失敗したら元に戻す
+  async function send(op,id,v){
+    const old=data[id];epoch++;pending++;
+    if(op==='delete')delete data[id];else data[id]=op==='set'?{...v}:{...old,...v};
+    emit(false);
+    try{await call({op,id,data:v})}catch(e){if(old)data[id]=old;else delete data[id];emit(false);throw e}finally{pending--}
+  }
+  return {
+    test:()=>call({op:'list'}),titles:async urls=>(await call({op:'titles',urls})).titles,
+    doc:p=>{const id=p.split('/')[1];return{set:v=>send('set',id,v),update:v=>send('update',id,v),delete:()=>send('delete',id)}},
+    collection:()=>({onSnapshot(n,e){next=n;err=e;if(Object.keys(data).length)emit(true);pull();
+      setInterval(()=>{if(!document.hidden)pull()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()})}}),
+  };
+}
+function listen(){
+  const t=setTimeout(()=>say('電波が弱いか、保存先に接続できません。表示が古い可能性があります。'),10000);
+  db.collection('shops').onSnapshot(sn=>{
+    items=new Map(sn.docs.map(d=>[d.id,d.data()]));
+    if(!sn.metadata.fromCache){clearTimeout(t);if($('msg').textContent.startsWith('電波'))say('')}
+    if(!sn.metadata.fromCache||sn.docs.length)ready=true;
+    draw();
+  },e=>{clearTimeout(t);say('リストを開けません。共有リンクが正しいか確認してください。')});
+}
+function open(o){
+  conn=o;const h='#'+enc(o);local.set('',h);if(location.hash!==h)history.replaceState(null,'',h);
+  $('setup-wrap').hidden=true;$('app').hidden=false;$('count').textContent='読み込んでいます';
+}
+async function boot(){
+  const o=dec(location.hash.slice(1))||dec((local.get('')||'').slice(1));
+  if(!o){setup();return}
+  open(o);
+  db=connect(o);listen();
+}
+function setup(){
+  $('setup-wrap').hidden=false;
+  let id=local.get('-draft');
+  if(!/^\w{20,}$/.test(id||'')){id=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');local.set('-draft',id)}
+  const rules=$('gas').textContent.trim().replace('__KEY__',id)+'\n';
+  $('s-rules').textContent=rules;
+  $('s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(rules);$('s-copy').textContent='コピーしました'}catch{$('s-copy').textContent='上の文を長押ししてコピーしてください'}};
+  $('s-go').onclick=async()=>{
+    const o={u:$('s-conf').value.trim(),l:id},m=x=>{$('s-msg').textContent=x};
+    if(!GAS.test(o.u)){m('ウェブアプリのURLを貼ってください。https://script.google.com/macros/s/ で始まり、/exec で終わります。');return}
+    $('s-go').disabled=true;m('つないでいます。');
+    try{const c=connect(o);await c.test();db=c;open(o);listen();say('つながりました。下の「共有リンクをコピー」で、もう1人に送れます。')}
+    catch(e){m(e&&e.code==='denied'?'合言葉が合いません。手順2のコードをもう一度コピーして貼り直し、新しいデプロイを作ってください。':'つながりませんでした。手順4の「アクセスできるユーザー」が「全員」になっているか確認してください。')}
+    $('s-go').disabled=false;
+  };
+}
+$('share').onclick=async()=>{const u=location.href.split('#')[0]+'#'+enc(conn);
+  try{await navigator.clipboard.writeText(u);$('share').textContent='コピーしました';setTimeout(()=>{$('share').textContent='共有リンクをコピー'},2500)}catch{say('コピーできませんでした。アドレスバーのURLを送ってください。')}};
+addEventListener('hashchange',()=>{const o=dec(location.hash.slice(1));if(o&&(!conn||enc(o)!==enc(conn)))location.reload()});
+boot();
+}
+</script>
+</body>
+</html>
