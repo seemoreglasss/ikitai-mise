@@ -90,7 +90,7 @@ footer button{background:var(--deep);color:#fff;padding-inline:16px}
 </style>
 <ul id="wall"></ul>
 <div id="empty" hidden><div id="e1">一軒目は、<br>どこにする。</div><p id="e2">食べログのURLを貼ると、ここに札が並びます。</p></div>
-<footer><button type="button" id="share">共有リンクをコピー</button></footer>
+<footer><button type="button" id="share">共有リンクをコピー</button><button type="button" id="line">LINEとつなぐ</button></footer>
 </main>
 <style>
 dialog{width:min(480px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:6px;padding:20px;background:#fff;color:var(--ink)}
@@ -118,14 +118,41 @@ a.sec{text-decoration:none}.del{background:none;text-decoration:underline;margin
 <label>メモ<textarea id="f-memo" rows="3" placeholder="食べたいもの、予約の取り方、行った感想"></textarea></label>
 <div class="row"><button class="pri">保存</button><button type="button" class="sec" id="d-close">閉じる</button><button type="button" class="del" id="d-del">削除</button></div>
 </form></dialog>
+<style>
+#ldlg ol{padding-left:1.3em;margin:0}#ldlg li{margin-top:14px}#ldlg a{color:var(--red)}
+#l-code{display:block;font:700 20px/1.4 ui-monospace,monospace;background:var(--blush);padding:10px 12px;border-radius:4px;margin-top:6px;user-select:all}
+</style>
+<dialog id="ldlg" aria-labelledby="l-title">
+<h2 id="l-title">LINEから登録する</h2>
+<p id="l-state" role="status"></p>
+<div id="l-old" hidden><ol>
+<li>次のボタンで新しいコードをコピーします。<div class="row"><button type="button" class="sec" id="l-copy">コードをコピー</button></div></li>
+<li>前に作ったApps Scriptを開き、中身を全部差し替えて保存します。登録済みの店は消えません。</li>
+<li>「デプロイ」→「デプロイを管理」→鉛筆のマークで、バージョンを「新バージョン」にしてデプロイします。「新しいデプロイ」を選ぶとURLが変わるので使いません。</li>
+</ol><div class="row"><button type="button" class="pri" id="l-again">更新できたか確かめる</button></div></div>
+<div id="l-new" hidden><ol>
+<li><a href="https://manager.line.biz/" target="_blank" rel="noopener">LINE公式アカウントの管理画面</a>で、アカウントを1つ作ります。名前は「行きたい店」など自由です。</li>
+<li>その「設定」→「Messaging API」で利用を始めます。「応答設定」で、応答メッセージとあいさつメッセージをオフにします。</li>
+<li><a href="https://developers.line.biz/console/" target="_blank" rel="noopener">LINE Developers</a>で同じアカウントの「Messaging API設定」を開きます。「グループトーク・複数人トークへの参加を許可する」を有効にし、一番下でチャネルアクセストークン（長期）を発行します。</li>
+<li>発行されたトークンを貼ります。自分のApps Scriptにだけ保存されます。<input id="l-token" type="password" aria-label="チャネルアクセストークン" autocomplete="off"><div class="row"><button type="button" class="pri" id="l-go">つなぐ</button></div></li>
+<li>手順2の「応答設定」に戻り、Webhookをオンにします。</li>
+<li>2人とbotのLINEグループを作り、次の合言葉を送ります。<code id="l-code"></code></li>
+</ol></div>
+<div class="row"><button type="button" class="sec" id="l-close">閉じる</button></div>
+</dialog>
 <div id="toast" role="status" hidden><span id="t-text"></span><button id="t-undo">元に戻す</button></div>
 <script type="text/plain" id="gas">
 // 行きたい店リストの保存と、食べログの店名の読み取り
 const KEY = '__KEY__';
+const PREF = __PREF__;
 const FIELDS = ['name', 'url', 'pref', 'area', 'genre', 'budget', 'memo', 'visited', 'date', 'addedAt'];
 
 function doPost(e) {
   let out;
+  if (e.parameter && e.parameter.k) {
+    try { if (e.parameter.k === KEY) line(JSON.parse(e.postData.contents).events || []); } catch (err) { console.error(err); }
+    return HtmlService.createHtmlOutput('ok');
+  }
   try { out = run(JSON.parse(e.postData.contents)); }
   catch (err) { out = { error: 'failed' }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -135,6 +162,8 @@ function run(q) {
   if (q.key !== KEY) return { error: 'denied' };
   if (q.op === 'titles') return { titles: q.urls.slice(0, 5).map(title) };
   const store = PropertiesService.getScriptProperties();
+  if (q.op === 'page') { store.setProperty('PAGE', String(q.url).slice(0, 900)); return { line: !!store.getProperty('LINE_TOKEN') }; }
+  if (q.op === 'line') return connectLine(store, q);
   if (q.op === 'list') {
     const all = store.getProperties(), shops = {};
     Object.keys(all).forEach(k => { if (k.indexOf('s_') === 0) shops[k.slice(2)] = JSON.parse(all[k]); });
@@ -169,6 +198,73 @@ function title(url) {
     return m ? m[1].trim().slice(0, 300) : '';
   } catch (err) { return ''; }
 }
+// ---- LINE ----
+function api(method, path, token, body) {
+  const o = { method: method, headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true };
+  if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+  const r = UrlFetchApp.fetch('https://api.line.me/v2/bot/' + path, o);
+  return { ok: r.getResponseCode() === 200, body: r.getContentText() };
+}
+// トークンを確かめて保存し、LINEからの届け先をこのスクリプトにする
+function connectLine(store, q) {
+  const token = String(q.token).trim(), info = api('get', 'info', token);
+  if (!info.ok) return { error: 'token' };
+  if (!api('put', 'channel/webhook/endpoint', token, { endpoint: q.hook }).ok) return { error: 'hook' };
+  store.setProperty('LINE_TOKEN', token);
+  return { bot: JSON.parse(info.body).displayName };
+}
+function line(events) {
+  const store = PropertiesService.getScriptProperties(), token = store.getProperty('LINE_TOKEN');
+  events.forEach(ev => {
+    if (!ev.replyToken || !ev.source) return;
+    const chat = ev.source.groupId || ev.source.roomId || ev.source.userId;
+    let text = '';
+    if (ev.type === 'join' || ev.type === 'follow') text = 'リストの画面に出ている「はじめる」から始まる合言葉を送ってください。';
+    else if (ev.type === 'message' && ev.message.type === 'text') text = answer(store, chat, ev.message.text.trim());
+    if (text) api('post', 'message/reply', token, { replyToken: ev.replyToken, messages: [{ type: 'text', text: text.slice(0, 4900) }] });
+  });
+}
+// 返事がいらない会話には空文字を返す。会話の内容は保存しない
+function answer(store, chat, text) {
+  const chats = JSON.parse(store.getProperty('LINE_CHATS') || '[]');
+  if (text === 'はじめる ' + KEY.slice(0, 8)) {
+    if (chats.indexOf(chat) < 0) { chats.push(chat); store.setProperty('LINE_CHATS', JSON.stringify(chats)); }
+    return 'つながりました。\n食べログのURLを送ると、リストに追加します。\n\n「リスト」で一覧\n「行った 店名」でチェック';
+  }
+  if (chats.indexOf(chat) < 0) return '';
+  const shops = run({ key: KEY, op: 'list' }).shops, page = store.getProperty('PAGE') || '';
+  if (/^(リスト|一覧)$/.test(text)) {
+    const want = Object.keys(shops).map(k => shops[k]).filter(d => !d.visited).sort((a, b) => b.addedAt - a.addedAt);
+    return (want.length ? '行きたい店 ' + want.length + '軒\n' + want.slice(0, 20).map(d => '・' + label(d)).join('\n') : '行きたい店はまだありません。') + (page ? '\n\n' + page : '');
+  }
+  const went = text.match(/^行った[\s　]+(.+)$/);
+  if (went) {
+    const w = went[1].replace(/[\s　]/g, '').toLowerCase();
+    const hit = Object.keys(shops).filter(k => !shops[k].visited && String(shops[k].name).replace(/[\s　]/g, '').toLowerCase().indexOf(w) >= 0);
+    if (!hit.length) return '';
+    if (hit.length > 1) return 'どの店ですか？ もう少し長い名前で送ってください。\n' + hit.slice(0, 10).map(k => '・' + label(shops[k])).join('\n');
+    run({ key: KEY, op: 'update', id: hit[0], data: { visited: true, date: Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd') } });
+    return '「' + shops[hit[0]].name + '」を行った店にしました。';
+  }
+  const re = /tabelog\.com\/(?:[a-z]{2}\/)?([a-z]+)\/(A\d+)\/(A\d+)\/(\d+)/g, out = [], seen = {};
+  let m;
+  while ((m = re.exec(text)) && out.length < 5) {
+    const id = m[4], url = 'https://tabelog.com/' + m.slice(1, 5).join('/') + '/';
+    if (seen[id]) continue;
+    seen[id] = true;
+    if (shops[id]) { out.push('もう入っています：' + label(shops[id])); continue; }
+    const d = { name: '', url: url, pref: PREF[m[1]] || '', area: '', genre: '', budget: '', memo: '', visited: false, date: '', addedAt: Date.now() };
+    const t = title(url).replace(/&amp;/g, '&').replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
+    const p = /食べログ/.test(t) && t.replace(/\s*[|｜\[［].*食べログ.*$/, '').match(/^(.+)\s+-\s+([^\/]+)\/(.+)$/);
+    if (p) { d.name = p[1].replace(/\s+[（(][^()（）]*[)）]$/, '').trim().slice(0, 80); d.area = p[2].trim().slice(0, 40); d.genre = p[3].trim().slice(0, 40); }
+    run({ key: KEY, op: 'set', id: id, data: d });
+    out.push(p ? '追加しました：' + label(d) : '追加しましたが、店名を読めませんでした。リストの画面で入力してください。' + (page ? '\n' + page : ''));
+  }
+  if (!out.length && /tabelog\.com\//.test(text)) return 'お店のページのURLを送ってください。このURLからは店を特定できませんでした。';
+  return out.join('\n');
+}
+function label(d) { return (d.name || '店名未入力') + (d.area || d.genre ? '（' + [d.area, d.genre].filter(String).join('／') + '）' : ''); }
+
 // 最初の承認用。エディタで1回「実行」すると、外部ページを読む許可を求められる
 function setup() { UrlFetchApp.fetch('https://tabelog.com/', { muteHttpExceptions: true }); }
 </script>
@@ -333,7 +429,7 @@ function connect(o){
     try{await call({op,id,data:v})}catch(e){if(old)data[id]=old;else delete data[id];emit(false);throw e}finally{pending--}
   }
   return {
-    test:()=>call({op:'list'}),titles:async urls=>(await call({op:'titles',urls})).titles,
+    call,test:()=>call({op:'list'}),titles:async urls=>(await call({op:'titles',urls})).titles,
     doc:p=>{const id=p.split('/')[1];return{set:v=>send('set',id,v),update:v=>send('update',id,v),delete:()=>send('delete',id)}},
     collection:()=>({onSnapshot(n,e){next=n;err=e;if(Object.keys(data).length)emit(true);pull();
       setInterval(()=>{if(!document.hidden)pull()},20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()})}}),
@@ -358,11 +454,12 @@ async function boot(){
   open(o);
   db=connect(o);listen();
 }
+const code=id=>$('gas').textContent.trim().replace('__KEY__',id).replace('__PREF__',()=>JSON.stringify(PREF))+'\n';
 function setup(){
   $('setup-wrap').hidden=false;
   let id=local.get('-draft');
   if(!/^\w{20,}$/.test(id||'')){id=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');local.set('-draft',id)}
-  const rules=$('gas').textContent.trim().replace('__KEY__',id)+'\n';
+  const rules=code(id);
   $('s-rules').textContent=rules;
   $('s-copy').onclick=async()=>{try{await navigator.clipboard.writeText(rules);$('s-copy').textContent='コピーしました'}catch{$('s-copy').textContent='上の文を長押ししてコピーしてください'}};
   $('s-go').onclick=async()=>{
@@ -374,6 +471,26 @@ function setup(){
     $('s-go').disabled=false;
   };
 }
+// LINE連携。トークンは自分のApps Scriptへ送るだけで、この端末には残さない
+const link=()=>location.href.split('#')[0]+'#'+enc(conn);
+async function lineState(){
+  const m=t=>{$('l-state').textContent=t};
+  $('l-old').hidden=$('l-new').hidden=true;m('確かめています。');
+  try{const j=await db.call({op:'page',url:link()});$('l-new').hidden=false;$('l-code').textContent='はじめる '+conn.l.slice(0,8);
+    m(j.line?'LINEとつながっています。グループで使い始めるには、手順6の合言葉を送ってください。':'設定するのは1人だけです。パソコンで進めると楽です。')}
+  catch(e){if(e&&e.code==='bad'){$('l-old').hidden=false;m('先に、保存場所のコードをLINE対応版に更新します。')}else m('保存先につながりません。電波を確認して開き直してください。')}
+}
+$('line').onclick=()=>{$('ldlg').showModal();lineState()};
+$('l-again').onclick=lineState;
+$('l-close').onclick=()=>$('ldlg').close();
+$('l-copy').onclick=async()=>{try{await navigator.clipboard.writeText(code(conn.l));$('l-copy').textContent='コピーしました'}catch{$('l-state').textContent='コピーできませんでした。別のブラウザで開いてください。'}};
+$('l-go').onclick=async()=>{
+  const token=$('l-token').value.trim(),m=t=>{$('l-state').textContent=t;$('l-state').scrollIntoView({block:'center'})};if(!token)return;
+  $('l-go').disabled=true;m('LINEにつないでいます。');
+  try{const j=await db.call({op:'line',token,hook:conn.u+'?k='+conn.l});$('l-token').value='';m(`「${j.bot}」とつながりました。手順5に進んでください。`)}
+  catch(e){const c=e&&e.code;m(c==='token'?'トークンが違うようです。発行し直して、全体を貼ってください。':c==='hook'?'LINEの届け先を設定できませんでした。手順2を確認してください。':'つながりませんでした。少し待ってもう一度試してください。')}
+  $('l-go').disabled=false;
+};
 $('share').onclick=async()=>{const u=location.href.split('#')[0]+'#'+enc(conn);
   try{await navigator.clipboard.writeText(u);$('share').textContent='コピーしました';setTimeout(()=>{$('share').textContent='共有リンクをコピー'},2500)}catch{say('コピーできませんでした。アドレスバーのURLを送ってください。')}};
 addEventListener('hashchange',()=>{const o=dec(location.hash.slice(1));if(o&&(!conn||enc(o)!==enc(conn)))location.reload()});
